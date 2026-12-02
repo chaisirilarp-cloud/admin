@@ -57,10 +57,10 @@ th{font-weight:600;background:var(--soft)}
 .note.bad{background:var(--bad-bg);border-left:4px solid var(--bad)}
 .tests{display:grid;gap:14px}
 details.t{border:1px solid var(--rule);border-radius:10px;padding:0 16px}
-details.t summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:17px;list-style:none;display:flex;gap:12px;align-items:baseline}
+details.t summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:17px;list-style:none;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
 details.t summary::before{content:"+";color:var(--blue);font-weight:700;width:14px}
 details.t[open] summary::before{content:"−"}
-details.t summary em{font-style:normal;color:var(--mute);font-weight:400;font-size:14px;margin-left:auto;white-space:nowrap}
+details.t summary em{font-style:normal;color:var(--mute);font-weight:400;font-size:14px;margin-left:auto}
 .exp{color:var(--ok);font-weight:500}
 .err{color:var(--bad);font-family:"IBM Plex Mono",monospace;font-size:14px}
 .flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
@@ -68,7 +68,7 @@ details.t summary em{font-style:normal;color:var(--mute);font-weight:400;font-si
 .flow i{color:var(--mute);font-style:normal}
 footer{color:var(--mute);font-size:14px}
 @media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}nav.toc{position:static;display:flex;flex-wrap:wrap;gap:4px 14px}nav.toc a{border:0;padding:2px 0}}
-@media(max-width:600px){.route::before{top:21px}.st b{width:48px;height:48px;font-size:18px;border-width:5px}.st span{font-size:15px}.st small{display:none}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none}}
+@media(max-width:600px){.route::before{top:21px}.st b{width:48px;height:48px;font-size:18px;border-width:5px}.st span{font-size:15px}.st small{display:none}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none;max-width:40%}.stack,.stack tbody,.stack tr{display:block;width:100%}.stack td{overflow-wrap:anywhere}.stack td code{white-space:normal}}
 </style>
 </head>
 <body>
