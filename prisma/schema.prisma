@@ -1,0 +1,588 @@
+// =============================================================
+//  Fixed Asset Management System (FAMS) — Phase 1 schema
+//  PostgreSQL + Prisma
+//  Core 15 MVP tables (marked [MVP]) + supporting master tables
+// =============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ------------------------------------------------------------
+// Enums
+// ------------------------------------------------------------
+
+enum AssetStatus {
+  DRAFT            // รออนุมัติการสร้าง
+  ACTIVE           // ใช้งาน
+  IN_TRANSFER      // ระหว่างโอนย้าย
+  PENDING_DISPOSAL // รออนุมัติจำหน่าย/ตัดบัญชี
+  UNDER_REPAIR     // ซ่อมแซม
+  LOST             // สูญหาย
+  DISPOSED         // จำหน่ายแล้ว
+  WRITTEN_OFF      // ตัดบัญชีแล้ว
+  REJECTED         // คำขอสร้างถูกปฏิเสธ
+}
+
+enum DocStatus {
+  PENDING   // อยู่ระหว่างอนุมัติ
+  APPROVED  // อนุมัติครบ / ดำเนินการแล้ว
+  REJECTED  // ไม่อนุมัติ
+  CANCELLED // ยกเลิกโดยผู้ร้องขอ
+}
+
+enum DocType {
+  ASSET_CREATE
+  ASSET_TRANSFER
+  ASSET_DISPOSAL
+}
+
+enum DisposalType {
+  SALE       // จำหน่าย (ขาย)
+  WRITE_OFF  // ตัดบัญชี (ไม่มีรายรับ)
+  DONATION   // บริจาค
+  SCRAP      // ทำลาย/ขายซาก
+}
+
+enum ApprovalAction {
+  SUBMIT
+  APPROVE
+  REJECT
+  CANCEL
+}
+
+enum ApproverScope {
+  ANY             // ใครก็ได้ที่มีบทบาทนี้
+  DEST_DEPARTMENT // ต้องอยู่แผนกปลายทาง (ใช้กับการโอนย้าย)
+  ASSET_DEPARTMENT// ต้องอยู่แผนกเจ้าของสินทรัพย์
+}
+
+enum MovementType {
+  CREATE
+  TRANSFER
+  STATUS_CHANGE
+  DISPOSAL
+  WRITE_OFF
+  COUNT_ADJUST
+}
+
+enum CountStatus {
+  OPEN       // เปิดรอบ / กำลังนับ
+  CLOSED     // ปิดรอบ กระทบยอดแล้ว
+  CANCELLED
+}
+
+enum CountResult {
+  PENDING          // ยังไม่ได้นับ
+  FOUND            // พบ ตรงตำแหน่ง
+  FOUND_DAMAGED    // พบ แต่ชำรุด
+  NOT_FOUND        // ไม่พบ
+  WRONG_LOCATION   // พบ แต่อยู่ผิดที่ตั้ง (ไม่อยู่ในรายการคาดหวังของรอบนี้)
+}
+
+// ------------------------------------------------------------
+// Organisation master data
+// ------------------------------------------------------------
+
+model Company {
+  id            Int            @id @default(autoincrement())
+  code          String         @unique @db.VarChar(20)
+  name          String         @db.VarChar(200)
+  taxId         String?        @db.VarChar(20)
+  isActive      Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  businessUnits BusinessUnit[]
+  assets        Asset[]
+
+  @@map("company")
+}
+
+model BusinessUnit {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique @db.VarChar(20)
+  name        String       @db.VarChar(200)
+  companyId   Int
+  company     Company      @relation(fields: [companyId], references: [id])
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  departments Department[]
+
+  @@map("business_unit")
+}
+
+/// [MVP] Department
+model Department {
+  id             Int           @id @default(autoincrement())
+  code           String        @unique @db.VarChar(20)
+  name           String        @db.VarChar(200)
+  businessUnitId Int?
+  businessUnit   BusinessUnit? @relation(fields: [businessUnitId], references: [id])
+  isActive       Boolean       @default(true)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  costCenters    CostCenter[]
+  users          User[]
+  assets         Asset[]
+
+  @@map("department")
+}
+
+/// [MVP] Cost_Center
+model CostCenter {
+  id           Int         @id @default(autoincrement())
+  code         String      @unique @db.VarChar(20)
+  name         String      @db.VarChar(200)
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  isActive     Boolean     @default(true)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+  assets       Asset[]
+
+  @@map("cost_center")
+}
+
+/// [MVP] Location
+model Location {
+  id          Int                 @id @default(autoincrement())
+  code        String              @unique @db.VarChar(20)
+  name        String              @db.VarChar(200)
+  building    String?             @db.VarChar(100)
+  floor       String?             @db.VarChar(50)
+  room        String?             @db.VarChar(50)
+  address     String?             @db.VarChar(500)
+  isActive    Boolean             @default(true)
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+  assets      Asset[]
+  countHeaders PhysicalCountHeader[]
+
+  @@map("location")
+}
+
+// ------------------------------------------------------------
+// Asset structure master data
+// ------------------------------------------------------------
+
+model DepreciationMethod {
+  id          Int          @id @default(autoincrement())
+  code        String       @unique @db.VarChar(20) // SL, DDB, NONE
+  name        String       @db.VarChar(100)
+  description String?      @db.VarChar(500)
+  isActive    Boolean      @default(true)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  classes     AssetClass[]
+  assets      Asset[]
+
+  @@map("depreciation_method")
+}
+
+/// [MVP] Asset_Class
+model AssetClass {
+  id                   Int                 @id @default(autoincrement())
+  code                 String              @unique @db.VarChar(20)
+  name                 String              @db.VarChar(200)
+  glAccount            String?             @db.VarChar(30)
+  defaultUsefulLife    Int                 @default(60) // months
+  defaultDepMethodId   Int?
+  defaultDepMethod     DepreciationMethod? @relation(fields: [defaultDepMethodId], references: [id])
+  isActive             Boolean             @default(true)
+  createdAt            DateTime            @default(now())
+  updatedAt            DateTime            @updatedAt
+  categories           AssetCategory[]
+  assets               Asset[]
+
+  @@map("asset_class")
+}
+
+model AssetCategory {
+  id        Int        @id @default(autoincrement())
+  code      String     @unique @db.VarChar(20)
+  name      String     @db.VarChar(200)
+  classId   Int
+  assetClass AssetClass @relation(fields: [classId], references: [id])
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  assets    Asset[]
+
+  @@map("asset_category")
+}
+
+// ------------------------------------------------------------
+// Users, roles, permissions, approval matrix
+// ------------------------------------------------------------
+
+/// [MVP] Role
+model Role {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique @db.VarChar(30)
+  name        String           @db.VarChar(100)
+  description String?          @db.VarChar(500)
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  users       User[]
+  permissions RolePermission[]
+  matrixSteps ApprovalMatrix[]
+
+  @@map("role")
+}
+
+model Permission {
+  id          Int              @id @default(autoincrement())
+  code        String           @unique @db.VarChar(50)
+  name        String           @db.VarChar(200)
+  module      String           @db.VarChar(50)
+  roles       RolePermission[]
+
+  @@map("permission")
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permission")
+}
+
+/// [MVP] User
+model User {
+  id           Int         @id @default(autoincrement())
+  username     String      @unique @db.VarChar(50)
+  passwordHash String      @db.VarChar(100)
+  fullName     String      @db.VarChar(200)
+  email        String?     @unique @db.VarChar(200)
+  roleId       Int
+  role         Role        @relation(fields: [roleId], references: [id])
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id])
+  isActive     Boolean     @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  custodianOf     Asset[]               @relation("AssetCustodian")
+  createdAssets   Asset[]               @relation("AssetCreatedBy")
+  transfers       AssetTransfer[]       @relation("TransferRequester")
+  disposals       AssetDisposal[]       @relation("DisposalRequester")
+  approvals       ApprovalHistory[]
+  auditLogs       AuditLog[]
+  attachments     Attachment[]
+  movements       AssetMovement[]
+  countHeaders    PhysicalCountHeader[]
+  countDetails    PhysicalCountDetail[]
+  transferTargets AssetTransfer[]       @relation("TransferToCustodian")
+
+  @@map("app_user")
+}
+
+/// ลำดับขั้นการอนุมัติของเอกสารแต่ละประเภท (ปรับได้จากหน้าตั้งค่า)
+model ApprovalMatrix {
+  id        Int           @id @default(autoincrement())
+  docType   DocType
+  stepNo    Int
+  stepName  String        @db.VarChar(100)
+  roleId    Int
+  role      Role          @relation(fields: [roleId], references: [id])
+  scope     ApproverScope @default(ANY)
+  minAmount Decimal?      @db.Decimal(18, 2) // ขั้นนี้ใช้เมื่อมูลค่า >= minAmount (null = ใช้เสมอ)
+  isActive  Boolean       @default(true)
+
+  @@unique([docType, stepNo])
+  @@map("approval_matrix")
+}
+
+// ------------------------------------------------------------
+// Asset master
+// ------------------------------------------------------------
+
+/// [MVP] Asset_Master
+model Asset {
+  id               Int                 @id @default(autoincrement())
+  assetNo          String              @unique @db.VarChar(30)
+  name             String              @db.VarChar(300)
+  description      String?
+  classId          Int
+  assetClass       AssetClass          @relation(fields: [classId], references: [id])
+  categoryId       Int?
+  category         AssetCategory?      @relation(fields: [categoryId], references: [id])
+  companyId        Int
+  company          Company             @relation(fields: [companyId], references: [id])
+  departmentId     Int
+  department       Department          @relation(fields: [departmentId], references: [id])
+  costCenterId     Int
+  costCenter       CostCenter          @relation(fields: [costCenterId], references: [id])
+  locationId       Int
+  location         Location            @relation(fields: [locationId], references: [id])
+  custodianId      Int?
+  custodian        User?               @relation("AssetCustodian", fields: [custodianId], references: [id])
+
+  acquisitionDate  DateTime            @db.Date
+  cost             Decimal             @db.Decimal(18, 2)
+  salvageValue     Decimal             @default(0) @db.Decimal(18, 2)
+  usefulLifeMonths Int
+  depMethodId      Int
+  depMethod        DepreciationMethod  @relation(fields: [depMethodId], references: [id])
+
+  inventoryNo      String?             @unique @db.VarChar(50) // หมายเลขครุภัณฑ์
+  serialNo         String?             @db.VarChar(100)
+  brand            String?             @db.VarChar(100)
+  model            String?             @db.VarChar(100)
+  imageAttachmentId Int?
+
+  status           AssetStatus         @default(DRAFT)
+  statusBeforeLock AssetStatus?        // ใช้คืนค่าสถานะเมื่อคำขอถูกปฏิเสธ/ยกเลิก
+  createStatus     DocStatus           @default(PENDING)
+  createStep       Int                 @default(1) // ขั้นอนุมัติปัจจุบันของคำขอสร้าง
+  disposedAt       DateTime?           @db.Date
+
+  version          Int                 @default(1) // optimistic locking
+  createdById      Int
+  createdBy        User                @relation("AssetCreatedBy", fields: [createdById], references: [id])
+  createdAt        DateTime            @default(now())
+  updatedAt        DateTime            @updatedAt
+
+  transfers        AssetTransfer[]
+  disposals        AssetDisposal[]
+  movements        AssetMovement[]
+  countDetails     PhysicalCountDetail[]
+
+  @@unique([companyId, serialNo])
+  @@index([status])
+  @@index([departmentId])
+  @@index([locationId])
+  @@index([classId])
+  @@map("asset_master")
+}
+
+// ------------------------------------------------------------
+// Transactions
+// ------------------------------------------------------------
+
+/// [MVP] Asset_Transfer
+model AssetTransfer {
+  id                 Int         @id @default(autoincrement())
+  docNo              String      @unique @db.VarChar(30)
+  assetId            Int
+  asset              Asset       @relation(fields: [assetId], references: [id])
+  requestedById      Int
+  requestedBy        User        @relation("TransferRequester", fields: [requestedById], references: [id])
+  requestDate        DateTime    @default(now())
+  effectiveDate      DateTime    @db.Date
+
+  fromDepartmentId   Int
+  fromCostCenterId   Int
+  fromLocationId     Int
+  fromCustodianId    Int?
+  toDepartmentId     Int
+  toCostCenterId     Int
+  toLocationId       Int
+  toCustodianId      Int?
+  toCustodian        User?       @relation("TransferToCustodian", fields: [toCustodianId], references: [id])
+
+  reason             String
+  status             DocStatus   @default(PENDING)
+  currentStep        Int         @default(1)
+  completedAt        DateTime?
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+
+  @@index([status])
+  @@index([assetId])
+  @@map("asset_transfer")
+}
+
+/// [MVP] Asset_Disposal
+model AssetDisposal {
+  id             Int          @id @default(autoincrement())
+  docNo          String       @unique @db.VarChar(30)
+  assetId        Int
+  asset          Asset        @relation(fields: [assetId], references: [id])
+  disposalType   DisposalType
+  requestedById  Int
+  requestedBy    User         @relation("DisposalRequester", fields: [requestedById], references: [id])
+  requestDate    DateTime     @default(now())
+  disposalDate   DateTime     @db.Date
+  cost           Decimal      @db.Decimal(18, 2)
+  accumDep       Decimal      @db.Decimal(18, 2)
+  bookValue      Decimal      @db.Decimal(18, 2) // มูลค่าตามบัญชี ณ วันจำหน่าย
+  saleAmount     Decimal      @default(0) @db.Decimal(18, 2)
+  gainLoss       Decimal      @db.Decimal(18, 2) // saleAmount - bookValue
+  buyer          String?      @db.VarChar(200)
+  reason         String
+  status         DocStatus    @default(PENDING)
+  currentStep    Int          @default(1)
+  completedAt    DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([status])
+  @@index([assetId])
+  @@map("asset_disposal")
+}
+
+/// [MVP] Asset_Movement — สมุดบัญชีความเคลื่อนไหวของสินทรัพย์ (append-only)
+model AssetMovement {
+  id               Int          @id @default(autoincrement())
+  assetId          Int
+  asset            Asset        @relation(fields: [assetId], references: [id])
+  movementType     MovementType
+  movementDate     DateTime     @default(now())
+  refDocType       String?      @db.VarChar(30)
+  refDocNo         String?      @db.VarChar(30)
+  fromStatus       AssetStatus?
+  toStatus         AssetStatus?
+  fromDepartmentId Int?
+  toDepartmentId   Int?
+  fromLocationId   Int?
+  toLocationId     Int?
+  fromCostCenterId Int?
+  toCostCenterId   Int?
+  fromCustodianId  Int?
+  toCustodianId    Int?
+  amount           Decimal?     @db.Decimal(18, 2)
+  remark           String?
+  createdById      Int
+  createdBy        User         @relation(fields: [createdById], references: [id])
+
+  @@index([assetId])
+  @@index([movementDate])
+  @@map("asset_movement")
+}
+
+// ------------------------------------------------------------
+// Physical count
+// ------------------------------------------------------------
+
+/// [MVP] Physical_Count_Header
+model PhysicalCountHeader {
+  id          Int                   @id @default(autoincrement())
+  docNo       String                @unique @db.VarChar(30)
+  roundName   String                @db.VarChar(100)
+  fiscalYear  Int
+  locationId  Int
+  location    Location              @relation(fields: [locationId], references: [id])
+  countDate   DateTime              @db.Date
+  status      CountStatus           @default(OPEN)
+  remark      String?
+  createdById Int
+  createdBy   User                  @relation(fields: [createdById], references: [id])
+  closedAt    DateTime?
+  createdAt   DateTime              @default(now())
+  updatedAt   DateTime              @updatedAt
+  details     PhysicalCountDetail[]
+
+  @@index([fiscalYear])
+  @@map("physical_count_header")
+}
+
+/// [MVP] Physical_Count_Detail
+model PhysicalCountDetail {
+  id             Int                 @id @default(autoincrement())
+  headerId       Int
+  header         PhysicalCountHeader @relation(fields: [headerId], references: [id], onDelete: Cascade)
+  assetId        Int
+  asset          Asset               @relation(fields: [assetId], references: [id])
+  expected       Boolean             // อยู่ในทะเบียน ณ ที่ตั้งนี้ตอนเปิดรอบ
+  bookLocationId Int                 // ที่ตั้งตามทะเบียน ณ วันที่เปิดรอบ
+  result         CountResult         @default(PENDING)
+  scannedAt      DateTime?
+  scannedById    Int?
+  scannedBy      User?               @relation(fields: [scannedById], references: [id])
+  position       String?             @db.VarChar(200) // ตำแหน่งที่พบ / พิกัด GPS
+  remark         String?
+  imageAttachmentId Int?
+
+  @@unique([headerId, assetId])
+  @@map("physical_count_detail")
+}
+
+// ------------------------------------------------------------
+// Approval, attachments, audit
+// ------------------------------------------------------------
+
+/// [MVP] Approval_History — ประวัติการอนุมัติทุกขั้น
+model ApprovalHistory {
+  id         Int            @id @default(autoincrement())
+  docType    DocType
+  docId      Int
+  docNo      String         @db.VarChar(30)
+  stepNo     Int            // 0 = ผู้ร้องขอ (SUBMIT/CANCEL)
+  stepName   String         @db.VarChar(100)
+  action     ApprovalAction
+  comment    String?
+  actorId    Int
+  actor      User           @relation(fields: [actorId], references: [id])
+  actedAt    DateTime       @default(now())
+
+  @@index([docType, docId])
+  @@map("approval_history")
+}
+
+/// [MVP] Attachment — เอกสารแนบ/รูปภาพ (ไฟล์เก็บที่ UPLOAD_DIR)
+model Attachment {
+  id           Int      @id @default(autoincrement())
+  entityType   String   @db.VarChar(30) // ASSET | TRANSFER | DISPOSAL | COUNT | COUNT_DETAIL
+  entityId     Int
+  fileName     String   @db.VarChar(300)
+  storedName   String   @unique @db.VarChar(100)
+  mimeType     String   @db.VarChar(100)
+  sizeBytes    Int
+  sha256       String   @db.VarChar(64)
+  uploadedById Int
+  uploadedBy   User     @relation(fields: [uploadedById], references: [id])
+  uploadedAt   DateTime @default(now())
+  isDeleted    Boolean  @default(false)
+
+  @@index([entityType, entityId])
+  @@map("attachment")
+}
+
+/// [MVP] Audit_Log — บันทึกทุกการเปลี่ยนแปลง (append-only)
+model AuditLog {
+  id         BigInt   @id @default(autoincrement())
+  occurredAt DateTime @default(now())
+  userId     Int?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String   @db.VarChar(50)  // CREATE, UPDATE, APPROVE, LOGIN, ...
+  entityType String   @db.VarChar(50)
+  entityId   String?  @db.VarChar(50)
+  summary    String?  @db.VarChar(500)
+  before     Json?
+  after      Json?
+  ipAddress  String?  @db.VarChar(64)
+
+  @@index([entityType, entityId])
+  @@index([occurredAt])
+  @@index([userId])
+  @@map("audit_log")
+}
+
+/// เลขที่เอกสารต่อเนื่อง (ป้องกันเลขซ้ำเมื่อใช้งานพร้อมกัน)
+model DocSequence {
+  key     String @id @db.VarChar(40) // เช่น TRF-2026
+  lastNo  Int    @default(0)
+
+  @@map("doc_sequence")
+}
+
+/// ค่าตั้งค่าระบบ (key-value)
+model SystemSetting {
+  key       String   @id @db.VarChar(50)
+  value     String
+  updatedAt DateTime @updatedAt
+
+  @@map("system_setting")
+}

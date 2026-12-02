@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<title>FAMS คู่มือรันและทดสอบ</title>
+<meta name="description" content="คู่มือติดตั้ง รัน และทดสอบระบบจัดการสินทรัพย์ถาวร (FAMS) Phase 1 ทีละขั้นตอน">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a reference document people follow step by step
+   IDEA a printed operations manual with a route map of four stations
+   PICTURE route: ติดตั้ง → ตั้งค่า → รัน → ทดสอบ, each station with its commands count
+   COLOUR white ground, ink #14161a, deep blue #1d4ed8 leads, green #0f7b4f for "expected result", rose #be123c for errors
+   TYPE IBM Plex Sans Thai 700 titles + 400 body, IBM Plex Mono for commands
+   LAYOUT title + route full width on top; sticky table of contents left on laptop, single column on phone */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1218);--ink:light-dark(#14161a,#e8eaee);--mute:light-dark(#5b6270,#9aa3b2);--rule:light-dark(#e3e6eb,#262c36);--soft:light-dark(#f4f6f9,#171c25);--blue:light-dark(#1d4ed8,#7aa2ff);--blue-bg:light-dark(#eaf0ff,#17233f);--ok:light-dark(#0f7b4f,#5fd39d);--ok-bg:light-dark(#e8f6ef,#13291f);--bad:light-dark(#be123c,#ff7f99);--bad-bg:light-dark(#fdecef,#33141c);--warn-bg:light-dark(#fff6e0,#2e2612);--code:light-dark(#0f172a,#0a0d12)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 "IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1200px;margin:0 auto}
+header.band{background:var(--blue-bg);border-bottom:1px solid var(--rule)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.1;letter-spacing:-.02em;margin:0 0 12px}
+.lead{font-size:18px;max-width:62ch;margin:0;color:var(--ink)}
+.route{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:36px;position:relative}
+.route::before{content:"";position:absolute;left:12.5%;right:12.5%;top:27px;height:6px;border-radius:3px;background:var(--blue)}
+.st{text-align:center;position:relative;text-decoration:none;color:inherit;padding:0 6px}
+.st b{display:grid;place-items:center;width:60px;height:60px;margin:0 auto 10px;border-radius:50%;background:var(--bg);border:6px solid var(--blue);font-size:22px;color:var(--blue)}
+.st span{display:block;font-weight:600;font-size:17px}
+.st small{color:var(--mute);font-size:14px}
+.st:hover b{background:var(--blue);color:#fff}
+.layout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:48px;max-width:1200px;margin:0 auto}
+nav.toc{position:sticky;top:20px;align-self:start;font-size:15px}
+nav.toc a{display:block;padding:5px 0 5px 12px;border-left:2px solid var(--rule);color:var(--mute);text-decoration:none}
+nav.toc a:hover{color:var(--blue);border-color:var(--blue)}
+main section{padding-bottom:28px;margin-bottom:28px;border-bottom:1px solid var(--rule)}
+h2{font-size:28px;line-height:1.2;letter-spacing:-.01em;margin:0 0 16px}
+h3{font-size:19px;margin:28px 0 8px}
+p,li{max-width:72ch}
+a{color:var(--blue)}
+code{font-family:"IBM Plex Mono",monospace;font-size:.9em;background:var(--soft);padding:1px 5px;border-radius:4px}
+.cmd{display:flex;align-items:stretch;margin:10px 0;border-radius:8px;overflow:hidden;background:var(--code);color:#e5edff}
+.cmd pre{margin:0;padding:12px 14px;flex:1;overflow-x:auto;font:14px/1.5 "IBM Plex Mono",monospace}
+.cmd button{border:0;background:#1e293b;color:#cbd5e1;padding:0 14px;font:inherit;font-size:13px;cursor:pointer;min-width:64px}
+.cmd button:hover{background:#334155;color:#fff}
+.os{font-size:13px;color:var(--mute);margin:14px 0 -4px}
+.scroll{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+th{font-weight:600;background:var(--soft)}
+.note{padding:12px 16px;border-radius:8px;margin:14px 0;font-size:15px}
+.note.ok{background:var(--ok-bg);border-left:4px solid var(--ok)}
+.note.warn{background:var(--warn-bg);border-left:4px solid #d97706}
+.note.bad{background:var(--bad-bg);border-left:4px solid var(--bad)}
+.tests{display:grid;gap:14px}
+details.t{border:1px solid var(--rule);border-radius:10px;padding:0 16px}
+details.t summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:17px;list-style:none;display:flex;gap:12px;align-items:baseline}
+details.t summary::before{content:"+";color:var(--blue);font-weight:700;width:14px}
+details.t[open] summary::before{content:"−"}
+details.t summary em{font-style:normal;color:var(--mute);font-weight:400;font-size:14px;margin-left:auto;white-space:nowrap}
+.exp{color:var(--ok);font-weight:500}
+.err{color:var(--bad);font-family:"IBM Plex Mono",monospace;font-size:14px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}
+.flow span{background:var(--blue-bg);color:var(--blue);padding:6px 12px;border-radius:999px;font-weight:600;font-size:15px}
+.flow i{color:var(--mute);font-style:normal}
+footer{color:var(--mute);font-size:14px}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}nav.toc{position:static;display:flex;flex-wrap:wrap;gap:4px 14px}nav.toc a{border:0;padding:2px 0}}
+@media(max-width:600px){.route::before{top:21px}.st b{width:48px;height:48px;font-size:18px;border-width:5px}.st span{font-size:15px}.st small{display:none}table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0}.stack td::before{content:attr(data-l);color:var(--mute);flex:none}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <h1>FAMS: รันและทดสอบระบบทีละขั้นตอน</h1>
+    <p class="lead">ระบบจัดการสินทรัพย์ถาวร Phase 1 (Next.js + PostgreSQL) ทำตาม 4 ขั้นด้านล่างจากบนลงล่าง ใช้เวลาประมาณ 20–30 นาที ไม่ต้องมีความรู้เชี่ยวชาญ</p>
+    <div class="route" aria-label="ขั้นตอน">
+      <a class="st" href="#install"><b>1</b><span>ติดตั้งโปรแกรม</span><small>Node.js, PostgreSQL</small></a>
+      <a class="st" href="#setup"><b>2</b><span>ตั้งค่า</span><small>.env, ตาราง, ข้อมูลตัวอย่าง</small></a>
+      <a class="st" href="#run"><b>3</b><span>รันระบบ</span><small>localhost:3000</small></a>
+      <a class="st" href="#test"><b>4</b><span>ทดสอบ</span><small>10 ชุดทดสอบ</small></a>
+    </div>
+  </div>
+</header>
+
+<div class="band">
+<div class="layout">
+<nav class="toc" aria-label="สารบัญ">
+  <a href="#install">1. สิ่งที่ต้องติดตั้ง</a>
+  <a href="#setup">2. ตั้งค่า</a>
+  <a href="#accounts">บัญชีทดสอบ</a>
+  <a href="#run">3. รันระบบ</a>
+  <a href="#test">4. รายการทดสอบ</a>
+  <a href="#trouble">5. ปัญหาและวิธีแก้</a>
+  <a href="#user">6. คู่มือผู้ใช้ทั่วไป</a>
+</nav>
+<main>
+
+<section id="install">
+  <h2>1. สิ่งที่ต้องติดตั้งก่อน</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>โปรแกรม</th><th>เวอร์ชัน</th><th>ดาวน์โหลด</th></tr></thead>
+    <tbody>
+      <tr><td data-l="โปรแกรม">Node.js (มี npm มาด้วย)</td><td data-l="เวอร์ชัน">22 LTS (ขั้นต่ำ 20)</td><td data-l="ดาวน์โหลด"><a href="https://nodejs.org">nodejs.org</a> ปุ่ม LTS</td></tr>
+      <tr><td data-l="โปรแกรม">PostgreSQL</td><td data-l="เวอร์ชัน">16 (ขั้นต่ำ 14)</td><td data-l="ดาวน์โหลด"><a href="https://www.postgresql.org/download/">postgresql.org/download</a></td></tr>
+      <tr><td data-l="โปรแกรม">เบราว์เซอร์</td><td data-l="เวอร์ชัน">Chrome / Edge / Firefox</td><td data-l="ดาวน์โหลด">รุ่นล่าสุด</td></tr>
+    </tbody>
+  </table></div>
+  <h3>ติดตั้ง Node.js</h3>
+  <p>ดาวน์โหลดตัวติดตั้ง LTS แล้วกด Next จนจบ จากนั้น<b>เปิดเทอร์มินัลใหม่</b> (Windows: Start → พิมพ์ <code>cmd</code> / macOS: แอป Terminal) แล้วตรวจสอบ:</p>
+  <div class="cmd"><pre>node -v</pre><button type="button">คัดลอก</button></div>
+  <p class="exp">ควรเห็น v22.x.x (หรือ v20 ขึ้นไป)</p>
+  <h3>ติดตั้ง PostgreSQL</h3>
+  <ul>
+    <li><b>Windows:</b> ใช้ Windows installer เวอร์ชัน 16 ตอนถามรหัสผ่าน superuser ให้ตั้งเป็น <code>postgres</code> และใช้พอร์ต <code>5432</code> ส่วน Stack Builder ตอนท้ายกด Cancel ได้</li>
+    <li><b>macOS:</b> ติดตั้ง <a href="https://postgresapp.com">Postgres.app</a> แล้วกด Initialize</li>
+    <li><b>หรือใช้ Docker</b> (ถ้ามีอยู่แล้ว):</li>
+  </ul>
+  <div class="cmd"><pre>docker run -d --name fams-db -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=fams -p 5432:5432 postgres:16</pre><button type="button">คัดลอก</button></div>
+  <div class="note ok">ไม่ต้องสร้างฐานข้อมูลเอง คำสั่งในขั้นที่ 2 สร้างฐานข้อมูล <code>fams</code> ให้อัตโนมัติ และไลบรารีทั้งหมดติดตั้งด้วยคำสั่งเดียว <code>npm install</code></div>
+</section>
+
+<section id="setup">
+  <h2>2. ตั้งค่าและเตรียมข้อมูล (ทำครั้งเดียว)</h2>
+  <h3>2.1 แตกไฟล์และเข้าโฟลเดอร์</h3>
+  <p>แตกไฟล์ <code>fams-phase1-source.tar.gz</code> ไปไว้ที่ <code>C:\fams</code> (Windows) หรือ <code>~/fams</code> (macOS) แล้วเปิดเทอร์มินัลในโฟลเดอร์นั้น:</p>
+  <p class="os">Windows</p><div class="cmd"><pre>cd C:\fams</pre><button type="button">คัดลอก</button></div>
+  <p class="os">macOS / Linux</p><div class="cmd"><pre>cd ~/fams</pre><button type="button">คัดลอก</button></div>
+  <h3>2.2 สร้างไฟล์ .env</h3>
+  <p class="os">Windows (cmd)</p><div class="cmd"><pre>copy .env.example .env</pre><button type="button">คัดลอก</button></div>
+  <p class="os">macOS / Linux / PowerShell</p><div class="cmd"><pre>cp .env.example .env</pre><button type="button">คัดลอก</button></div>
+  <p>เปิด <code>.env</code> ด้วย Notepad หรือ VS Code แล้วตรวจค่า:</p>
+  <div class="cmd"><pre>DATABASE_URL="postgresql://postgres:postgres@localhost:5432/fams?schema=public"
+AUTH_SECRET="ข้อความสุ่มยาวอย่างน้อย-32-ตัวอักษร-xxxxxxxxxxxxxxxx"
+UPLOAD_DIR="./uploads"
+MAX_UPLOAD_MB=20</pre><button type="button">คัดลอก</button></div>
+  <ul>
+    <li>ถ้ารหัสผ่าน PostgreSQL ไม่ใช่ <code>postgres</code> ให้แก้ส่วน <code>postgres:postgres</code> เป็น <code>postgres:รหัสของคุณ</code></li>
+    <li>สร้าง AUTH_SECRET แบบสุ่มได้ด้วยคำสั่งด้านล่าง</li>
+  </ul>
+  <div class="cmd"><pre>node -e "console.log(require('crypto').randomBytes(36).toString('base64'))"</pre><button type="button">คัดลอก</button></div>
+  <h3>2.3 ติดตั้งแพ็กเกจ</h3>
+  <div class="cmd"><pre>npm install</pre><button type="button">คัดลอก</button></div>
+  <p>ใช้เวลา 1–3 นาที ข้อความ <code>npm warn</code> เป็นแค่คำเตือน ไม่ใช่ข้อผิดพลาด</p>
+  <h3>2.4 สร้างตารางในฐานข้อมูล</h3>
+  <div class="cmd"><pre>npx prisma migrate deploy</pre><button type="button">คัดลอก</button></div>
+  <p class="exp">ควรเห็น: All migrations have been successfully applied.</p>
+  <h3>2.5 นำเข้าข้อมูลตัวอย่าง</h3>
+  <div class="cmd"><pre>npm run db:seed</pre><button type="button">คัดลอก</button></div>
+  <p class="exp">ควรเห็น: Seed completed. Users: admin, asset1, … / password: P@ssw0rd123</p>
+  <p>ได้สินทรัพย์ตัวอย่าง 19 รายการ (ราคาทุนรวม 45,681,200.00 บาท), แผนก 6, ที่ตั้ง 5, ผู้ใช้ 12 และลำดับอนุมัติตามข้อกำหนด ถ้ารันซ้ำจะขึ้น <code>Seed already applied — skipping</code> ซึ่งเป็นเรื่องปกติ</p>
+
+  <h3 id="accounts">บัญชีผู้ใช้สำหรับทดสอบ</h3>
+  <p>ทุกบัญชีใช้รหัสผ่าน <code>P@ssw0rd123</code></p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>ชื่อผู้ใช้</th><th>บทบาท</th><th>แผนก</th></tr></thead>
+    <tbody id="users"></tbody>
+  </table></div>
+  <div class="note warn">ก่อนใช้งานจริง ให้เปลี่ยนรหัสผ่านทุกบัญชี หรือปิดใช้งานบัญชีที่ไม่ใช้ และเปลี่ยน AUTH_SECRET</div>
+</section>
+
+<section id="run">
+  <h2>3. รันระบบ</h2>
+  <div class="cmd"><pre>npm run dev</pre><button type="button">คัดลอก</button></div>
+  <p>เมื่อเทอร์มินัลขึ้น <code>✓ Ready</code> ให้เปิด <a href="http://localhost:3000"><b>http://localhost:3000</b></a> ระบบจะพาไปหน้าเข้าสู่ระบบเอง</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>ต้องการ</th><th>ทำอย่างไร</th></tr></thead>
+    <tbody>
+      <tr><td data-l="ต้องการ">ตรวจว่าระบบพร้อม</td><td data-l="ทำอย่างไร">เปิด <code>http://localhost:3000/api/health</code> ต้องเห็น <code>"status":"ok"</code></td></tr>
+      <tr><td data-l="ต้องการ">หยุดระบบ</td><td data-l="ทำอย่างไร">กด <code>Ctrl + C</code> ในเทอร์มินัล</td></tr>
+      <tr><td data-l="ต้องการ">รันครั้งต่อไป</td><td data-l="ทำอย่างไร">ตรวจว่า PostgreSQL เปิดอยู่ แล้ว <code>cd</code> เข้าโฟลเดอร์และรัน <code>npm run dev</code></td></tr>
+      <tr><td data-l="ต้องการ">โหมดใช้งานจริง (เร็วกว่า)</td><td data-l="ทำอย่างไร"><code>npm run build</code> แล้ว <code>npm start</code></td></tr>
+      <tr><td data-l="ต้องการ">เปิดจากเครื่องอื่นในวงแลน</td><td data-l="ทำอย่างไร"><code>http://&lt;IP เครื่องที่รัน&gt;:3000</code> (อาจต้องเปิด firewall พอร์ต 3000)</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="test">
+  <h2>4. รายการทดสอบ</h2>
+  <p>ทำตามลำดับบนฐานข้อมูลที่เพิ่ง seed เพราะบางข้อใช้ผลจากข้อก่อนหน้า ถ้าต้องการล็อกอินหลายบัญชีพร้อมกัน ให้เปิดหน้าต่าง Incognito เพิ่ม หรือกด “ออกจากระบบ” มุมขวาบนแล้วเข้าด้วยบัญชีใหม่</p>
+  <div class="tests" id="tests"></div>
+  <h3>ทดสอบอัตโนมัติ (ไม่บังคับ)</h3>
+  <div class="cmd"><pre>npm test</pre><button type="button">คัดลอก</button></div>
+  <p class="exp">ต้องได้ # pass 15 และ # fail 0 (สร้างฐานข้อมูล fams_test แยกให้เอง ไม่แตะข้อมูลหลัก ต้องมี psql และ bash ในเครื่อง โดย Windows ให้ใช้ Git Bash)</p>
+</section>
+
+<section id="trouble">
+  <h2>5. ปัญหาที่อาจพบและวิธีแก้</h2>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>ข้อความ / อาการ</th><th>สาเหตุ</th><th>วิธีแก้</th></tr></thead>
+    <tbody id="problems"></tbody>
+  </table></div>
+  <h3>ไล่เช็กเมื่อรันไม่ได้</h3>
+  <ol>
+    <li><code>node -v</code> ต้องได้ v20 ขึ้นไป</li>
+    <li>อยู่ในโฟลเดอร์ที่มีไฟล์ <code>package.json</code> (พิมพ์ <code>dir</code> หรือ <code>ls</code>)</li>
+    <li>มีไฟล์ <code>.env</code> และโฟลเดอร์ <code>node_modules</code></li>
+    <li><code>npx prisma migrate status</code> ต้องขึ้น “Database schema is up to date!”</li>
+    <li>เปิด <code>/api/health</code> แล้วได้ <code>"db":"ok"</code> (ถ้าได้ <code>"db":"down"</code> แปลว่าฐานข้อมูลมีปัญหา)</li>
+    <li>อ่านข้อความสีแดงในเทอร์มินัล แล้วเทียบกับตารางด้านบน</li>
+  </ol>
+  <div class="note bad"><b>ล้างข้อมูลเริ่มใหม่:</b> <code>npm run db:reset</code> จะลบข้อมูลทั้งหมดแล้ว seed ข้อมูลตัวอย่างใหม่ ใช้กับเครื่องทดสอบเท่านั้น</div>
+</section>
+
+<section id="user">
+  <h2>6. คู่มือสั้นสำหรับผู้ใช้ทั่วไป</h2>
+  <div class="flow"><span>เข้าสู่ระบบ</span><i>→</i><span>แดชบอร์ด</span><i>→</i><span>เลือกเมนูซ้าย</span><i>→</i><span>ดู / ค้นหา / ทำรายการ</span><i>→</i><span>ออกจากระบบ</span></div>
+  <ol>
+    <li>เปิดลิงก์ระบบ แล้วกรอกชื่อผู้ใช้และรหัสผ่านที่ได้รับ</li>
+    <li><b>เปลี่ยนรหัสผ่านทันที:</b> คลิกชื่อตัวเองมุมขวาบน → เปลี่ยนรหัสผ่าน (อย่างน้อย 8 ตัว)</li>
+    <li><b>ดูภาพรวม:</b> แดชบอร์ดแสดงจำนวนและมูลค่าสินทรัพย์ งานรออนุมัติ และความเคลื่อนไหวล่าสุด</li>
+    <li><b>หาสินทรัพย์:</b> เมนู ทะเบียนสินทรัพย์ → พิมพ์เลขที่ ชื่อ หรือซีเรียล → คลิกเลขที่เพื่อดูรายละเอียด</li>
+    <li><b>ขอสร้าง / โอน / จำหน่าย:</b> เลือกเมนูที่ตรงกัน → กรอกฟอร์ม → แนบเอกสาร → ส่ง แล้วติดตามได้ในกล่อง “ขั้นตอนการอนุมัติ”</li>
+    <li><b>อนุมัติงาน</b> (ถ้ามีสิทธิ์): เมนู รออนุมัติ (ตัวเลขสีเหลือง) → เปิดอ่าน → อนุมัติ หรือไม่อนุมัติพร้อมเหตุผล</li>
+    <li><b>ออกจากระบบ:</b> ปุ่มมุมขวาบน (ระบบออกเองหลัง 10 ชั่วโมง)</li>
+  </ol>
+  <div class="note warn">เมนูที่เห็นขึ้นกับบทบาท คุณอนุมัติคำขอของตัวเองไม่ได้ สินทรัพย์ที่อยู่ระหว่างโอนหรือรอจำหน่ายจะทำรายการอื่นไม่ได้ และทุกการกระทำถูกบันทึกโดยลบไม่ได้ ถ้าลืมรหัสผ่านให้ผู้ดูแลระบบรีเซ็ตให้</div>
+</section>
+
+<footer>FAMS Phase 1 · คู่มือฉบับเต็มอยู่ที่ <code>docs/05-RUN-AND-TEST.md</code> ในซอร์สโค้ด · หน้านี้เป็นเอกสารเท่านั้น ตัวระบบต้องรันบนเครื่องที่มี Node.js และ PostgreSQL</footer>
+</main>
+</div>
+</div>
+
+<script>
+{
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const users = [
+  ['admin','ผู้ดูแลระบบ (ทุกสิทธิ์)','IT'],['asset1, asset2','ทีมสินทรัพย์','FIN'],['finmgr','ผู้จัดการฝ่ายการเงิน','FIN'],
+  ['mgr.it / mgr.hr / mgr.prd','ผู้จัดการแผนก','IT / HR / PRD'],['cfo','CFO','FIN'],['ceo','CEO','ADM'],
+  ['user.it / user.hr','ผู้ใช้ทั่วไป (ผู้ร้องขอ)','IT / HR'],['auditor','ผู้ตรวจสอบ (อ่านอย่างเดียว)','FIN'],
+];
+document.getElementById('users').innerHTML = users.map(([u, r, d]) => `<tr><td data-l="ชื่อผู้ใช้"><code>${esc(u)}</code></td><td data-l="บทบาท">${esc(r)}</td><td data-l="แผนก">${esc(d)}</td></tr>`).join('');
+
+// [ชื่อ, บัญชี, [[ขั้นตอน, ผลที่ควรเห็น], ...]]
+const tests = [
+  ['T1 เข้าสู่ระบบและแดชบอร์ด','admin',[
+    ['เปิด http://localhost:3000 แล้วใส่ admin กับรหัสผิด เช่น 1234','กรอบแดง “ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง หรือบัญชีถูกปิดใช้งาน”'],
+    ['ใส่ admin / P@ssw0rd123','เข้าแดชบอร์ด มุมขวาบนแสดง “ผู้ดูแลระบบ”'],
+    ['ดูการ์ดตัวเลข','สินทรัพย์ในทะเบียน 19 · ราคาทุนรวม 45,681,200.00']]],
+  ['T2 ทะเบียนสินทรัพย์ ค้นหาและกรอง','admin',[
+    ['เมนู ทะเบียนสินทรัพย์','“พบ 19 รายการ · ราคาทุนรวม 45,681,200.00 บาท”'],
+    ['ค้นหา Dell','เหลือ 2 รายการ'],
+    ['กด ล้าง แล้วกรองแผนก IT','เหลือเฉพาะสินทรัพย์แผนก IT'],
+    ['กด ส่งออก CSV แล้วเปิดใน Excel','ภาษาไทยอ่านได้'],
+    ['คลิก COM-2024-00001','ข้อมูลทั่วไป มูลค่าตามบัญชี ตารางค่าเสื่อมรายปี และประวัติความเคลื่อนไหว']]],
+  ['T3 บันทึกสินทรัพย์ใหม่และอนุมัติ 2 ขั้น','user.it → asset1 → finmgr',[
+    ['user.it: บันทึกสินทรัพย์ใหม่ ชื่อ “Notebook ทดสอบ ASUS” ประเภท COM แผนก IT ศูนย์ต้นทุน CC-IT ที่ตั้ง HQ-5F ราคา 36000 ซีเรียล TEST-SN-001 แนบไฟล์ 1 ไฟล์','เลขที่สินทรัพย์ออกให้อัตโนมัติ สถานะ “รออนุมัติสร้าง” และไฟล์แนบแสดง'],
+    ['บันทึกใหม่อีกครั้งด้วยซีเรียลเดิม','กรอบแดง “หมายเลขซีเรียล TEST-SN-001 ซ้ำกับสินทรัพย์ …”'],
+    ['finmgr เปิดสินทรัพย์นี้','ไม่มีปุ่มอนุมัติ และเห็น “รอ ทีมสินทรัพย์ ดำเนินการ…”'],
+    ['asset1: เมนู รออนุมัติ → อนุมัติ','“✓ อนุมัติเรียบร้อย”'],
+    ['finmgr: เมนู รออนุมัติ → อนุมัติ','สถานะเป็น “ใช้งาน” และประวัติมีแถว “ขึ้นทะเบียน”']]],
+  ['T4 โอนย้ายสินทรัพย์','user.it → mgr.hr → asset1',[
+    ['user.it: โอนย้าย → สร้างคำขอ → เลือก COM-2024-00001 → ปลายทาง HR / CC-HR / HQ-6F → ส่ง','ใบโอนย้าย TRF-… สถานะ “รออนุมัติ”'],
+    ['เปิด COM-2024-00001','สถานะ “ระหว่างโอนย้าย” และไม่มีปุ่มโอน/จำหน่าย'],
+    ['mgr.it เปิดใบโอนย้าย','ไม่มีปุ่มอนุมัติ เพราะไม่ใช่แผนกที่รับ'],
+    ['mgr.hr อนุมัติ แล้ว asset1 อนุมัติ','ใบโอนย้ายเป็น “อนุมัติแล้ว”'],
+    ['เปิด COM-2024-00001','แผนก HR · ศูนย์ต้นทุน CC-HR · ที่ตั้ง HQ-6F · สถานะ ใช้งาน']]],
+  ['T5 จำหน่าย (อนุมัติ 4 ขั้น)','user.hr → asset1 → mgr.hr → cfo → ceo',[
+    ['user.hr: จำหน่าย → สร้างคำขอ → COM-2023-00001 ประเภท ขาย วันที่ 31/01/2026 ราคา 15000','มูลค่าตามบัญชี 9,975.75 · กำไร 5,024.25 (สีเขียว)'],
+    ['ส่งคำขออนุมัติ','DSP-… และสินทรัพย์เป็น “รอจำหน่าย/ตัดบัญชี”'],
+    ['ceo เปิดก่อนถึงคิว','ไม่มีปุ่มอนุมัติ'],
+    ['อนุมัติตามลำดับ asset1 → mgr.hr → cfo → ceo','สินทรัพย์เป็น “จำหน่ายแล้ว”']]],
+  ['T6 เปลี่ยนสถานะ','asset1',[
+    ['เปิดสินทรัพย์สถานะใช้งาน → เปลี่ยนสถานะ → ซ่อมแซม เหตุผล “ส่งซ่อมจอ”','สถานะ “ซ่อมแซม” และประวัติมีแถว “เปลี่ยนสถานะ”'],
+    ['เปลี่ยนกลับเป็น ใช้งาน','สถานะ “ใช้งาน”']]],
+  ['T7 นับสินทรัพย์และกระทบยอด','asset1',[
+    ['นับสินทรัพย์ → เปิดรอบการนับ ที่ตั้ง HQ-SRV','การ์ด “ตามทะเบียน” = 2'],
+    ['สแกน COM-2023-00002 แล้วกด Enter','“✓ COM-2023-00002 … — พบ”'],
+    ['สแกน INV-00001 แล้วกด Enter','ผลเป็น “พบผิดที่ตั้ง”'],
+    ['สแกน ABC-999 แล้วกด Enter','กรอบแดง “ไม่พบสินทรัพย์รหัส …”'],
+    ['ติ๊ก “เปลี่ยนรายการที่ไม่พบเป็น สูญหาย” → ปิดรอบ','COM-2022-00001 เป็น “ไม่พบ/สูญหาย” และ COM-2024-00001 ย้ายที่ตั้งเป็น HQ-SRV']]],
+  ['T8 รายงาน','finmgr',[
+    ['รายงาน → สรุปตามกลุ่ม แล้วเปลี่ยนการจัดกลุ่ม','แถว “รวม” เท่ากับผลบวกทุกแถว'],
+    ['แท็บ จำหน่าย/ตัดบัญชี','เห็นเอกสารจาก T5 กำไร 5,024.25'],
+    ['ส่งออก CSV / พิมพ์','ได้ไฟล์และหน้าพิมพ์']]],
+  ['T9 ประวัติการทำงาน','auditor',[
+    ['เมนู ประวัติการทำงาน','เห็น LOGIN, LOGIN_FAILED, CREATE, APPROVE_STEP, APPROVE_FINAL, TRANSFER_POSTED'],
+    ['กด “ข้อมูลก่อน/หลัง”','ค่าเดิม (แดง) และค่าใหม่ (เขียว)']]],
+  ['T10 สิทธิ์และการตั้งค่า','user.hr, admin',[
+    ['user.hr พิมพ์ /admin/users ในช่องที่อยู่','หน้า 🔒 “ไม่มีสิทธิ์เข้าถึง”'],
+    ['admin: ผู้ใช้งาน → เพิ่ม test.user รหัส Test1234!','ล็อกอิน test.user ได้'],
+    ['เอาติ๊ก “เปิดใช้งานบัญชี” ของ test.user ออก','ล็อกอิน test.user ไม่ได้'],
+    ['ตั้งค่าระบบ → ที่ตั้ง → เพิ่ม HQ-7F','เลือก HQ-7F ในฟอร์มสินทรัพย์ได้ทันที']]],
+];
+document.getElementById('tests').innerHTML = tests.map(([name, who, rows], i) => `
+  <details class="t"${i === 0 ? ' open' : ''}>
+    <summary>${esc(name)}<em>${esc(who)}</em></summary>
+    <div class="scroll"><table class="stack"><thead><tr><th>ขั้นตอน</th><th>ผลที่ควรเห็น</th></tr></thead><tbody>
+    ${rows.map(([s, e]) => `<tr><td data-l="ขั้นตอน">${esc(s)}</td><td data-l="ผลที่ควรเห็น" class="exp">${esc(e)}</td></tr>`).join('')}
+    </tbody></table></div>
+  </details>`).join('');
+
+const problems = [
+  ["'node' is not recognized / command not found: npm",'ยังไม่ได้ติดตั้ง Node.js หรือยังไม่ได้เปิดเทอร์มินัลใหม่','ติดตั้ง Node.js แล้วปิดและเปิดเทอร์มินัลใหม่'],
+  ['npm ERR! enoent … package.json','ไม่ได้อยู่ในโฟลเดอร์โปรเจกต์','cd เข้าโฟลเดอร์ที่มี package.json'],
+  ["P1001: Can't reach database server at localhost:5432",'PostgreSQL ไม่ได้ทำงาน','เปิด service postgresql / เปิด Postgres.app / docker start fams-db'],
+  ['P1000: Authentication failed','รหัสผ่านใน DATABASE_URL ไม่ตรง','แก้รหัสในไฟล์ .env'],
+  ['Environment variable not found: DATABASE_URL','ไม่มีไฟล์ .env หรือชื่อไฟล์ผิด เช่น .env.txt','สร้าง .env ตามขั้น 2.2'],
+  ['AUTH_SECRET must be set (>= 32 chars)','ไม่ได้ตั้งค่า หรือสั้นเกินไป','ใส่ข้อความยาว ≥ 32 ตัวอักษร'],
+  ['EADDRINUSE … :3000','พอร์ต 3000 ถูกใช้อยู่','ปิดหน้าต่างเดิม หรือรัน npx next dev -p 3001'],
+  ['ล็อกอินแล้วเด้งกลับหน้า login','ตั้ง COOKIE_SECURE=true แต่เปิดผ่าน http','ลบบรรทัด COOKIE_SECURE ออก'],
+  ['“ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง” ทั้งที่พิมพ์ถูก','ยังไม่ได้ seed หรือเปิด Caps Lock อยู่','รัน npm run db:seed และตรวจ Caps Lock'],
+  ['The table … does not exist','ยังไม่ได้สร้างตาราง','รัน npx prisma migrate deploy'],
+  ['ไม่มีปุ่มอนุมัติ','ยังไม่ถึงคิว เป็นผู้ร้องขอเอง หรือแผนกไม่ตรง','ดูกล่อง “ขั้นตอนการอนุมัติ” ว่ารอใครอยู่'],
+  ['“ข้อมูลถูกแก้ไขโดยผู้ใช้อื่น…”','มีคนแก้รายการเดียวกันพร้อมกัน','กด F5 แล้วแก้ใหม่'],
+  ['“ไม่รองรับไฟล์ประเภท …”','ประเภทไฟล์ไม่อยู่ในรายการที่อนุญาต','ใช้ PDF, รูป, Word, Excel, CSV หรือ ZIP'],
+];
+document.getElementById('problems').innerHTML = problems.map(([m, c, f]) => `<tr><td data-l="ข้อความ" class="err">${esc(m)}</td><td data-l="สาเหตุ">${esc(c)}</td><td data-l="วิธีแก้">${esc(f)}</td></tr>`).join('');
+
+document.querySelectorAll('.cmd button').forEach((b) => b.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(b.previousElementSibling.textContent); b.textContent = 'คัดลอกแล้ว'; }
+  catch { b.textContent = 'คัดลอกไม่ได้'; }
+  setTimeout(() => { b.textContent = 'คัดลอก'; }, 1500);
+}));
+}
+</script>
+</body>
+</html>
